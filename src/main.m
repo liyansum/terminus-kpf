@@ -301,7 +301,19 @@ static NSArray<NSString *> *ApplyDaemonEdit(void)
         // 3) leave it disabled
         dict[kThermalLabel] = @YES;
         NSData *d3 = KdaSerialize(dict, fmt, &e2);
-        if (d3) [out addObject:[NSString stringWithFormat:@"DAEMON final disable -> %@", KdaWritePlist(d3, fmt, out)]];
+        if (d3) {
+            [out addObject:[NSString stringWithFormat:@"DAEMON final disable -> %@", KdaWritePlist(d3, fmt, out)]];
+            /* export the modified file next to the backup so it can be diffed */
+            NSString *after = [docs stringByAppendingPathComponent:@"disabled.plist.after"];
+            BOOL aok = [d3 writeToFile:after atomically:YES];
+            [out addObject:[NSString stringWithFormat:@"DAEMON export after=%@ bytes=%lu ok=%d",
+                after, (unsigned long)d3.length, aok]];
+            NSData *r3 = [NSData dataWithContentsOfFile:kDisabledPlistPath];
+            id p3 = r3 ? [NSPropertyListSerialization propertyListWithData:r3 options:NSPropertyListImmutable format:NULL error:NULL] : nil;
+            [out addObject:[NSString stringWithFormat:@"DAEMON verify final: thermal=%@ entries=%lu sha=%08x",
+                KdaThermalState(p3), [p3 isKindOfClass:NSDictionary.class] ? (unsigned long)[(NSDictionary *)p3 count] : 0UL,
+                (unsigned)(r3 ? [r3 hash] & 0xffffffffUL : 0)]];
+        }
     }
     return out;
 }
